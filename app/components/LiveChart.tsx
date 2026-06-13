@@ -1,140 +1,94 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { useTheme } from 'next-themes'
 
-function generatePoint(prev: number): number {
-  const change = (Math.random() - 0.48) * 4
-  return Math.min(95, Math.max(15, prev + change))
+function genNext(prev: number) {
+  return Math.min(94, Math.max(12, prev + (Math.random() - 0.47) * 5))
 }
 
-function buildPath(points: number[], width: number, height: number): string {
-  if (points.length < 2) return ''
-  const xStep = width / (points.length - 1)
-
-  return points.map((p, i) => {
+function buildPath(pts: number[], W: number, H: number): string {
+  if (pts.length < 2) return ''
+  const xStep = W / (pts.length - 1)
+  return pts.map((p, i) => {
     const x = i * xStep
-    const y = height - (p / 100) * height
+    const y = H - (p / 100) * H
     if (i === 0) return `M ${x},${y}`
-
-    const prevX = (i - 1) * xStep
-    const prevY = height - (points[i - 1] / 100) * height
-    const cx = (prevX + x) / 2
-    return `C ${cx},${prevY} ${cx},${y} ${x},${y}`
+    const px = (i - 1) * xStep
+    const py = H - (pts[i - 1] / 100) * H
+    const cx = (px + x) / 2
+    return `C ${cx},${py} ${cx},${y} ${x},${y}`
   }).join(' ')
 }
 
-function buildAreaPath(points: number[], width: number, height: number): string {
-  const linePath = buildPath(points, width, height)
-  if (!linePath) return ''
-  const lastX = (points.length - 1) * (width / (points.length - 1))
-  return `${linePath} L ${lastX},${height} L 0,${height} Z`
+function buildArea(pts: number[], W: number, H: number): string {
+  const line = buildPath(pts, W, H)
+  if (!line) return ''
+  const lastX = (pts.length - 1) * (W / (pts.length - 1))
+  return `${line} L ${lastX},${H} L 0,${H} Z`
 }
 
 export default function LiveChart() {
-  const [points, setPoints] = useState<number[]>(() => {
-    const arr = [55]
-    for (let i = 0; i < 59; i++) arr.push(generatePoint(arr[arr.length - 1]))
-    return arr
+  const { resolvedTheme } = useTheme()
+  const dark = resolvedTheme === 'dark'
+
+  const [pts, setPts] = useState<number[]>(() => {
+    const a = [52]
+    for (let i = 0; i < 59; i++) a.push(genNext(a[a.length - 1]))
+    return a
   })
-  const [dimensions, setDimensions] = useState({ width: 600, height: 140 })
-  const containerRef = useRef<HTMLDivElement>(null)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [dim, setDim] = useState({ w: 500, h: 120 })
+  const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const ro = new ResizeObserver(() => {
-      if (containerRef.current) {
-        setDimensions({
-          width: containerRef.current.clientWidth,
-          height: containerRef.current.clientHeight,
-        })
-      }
+      if (ref.current) setDim({ w: ref.current.clientWidth, h: ref.current.clientHeight })
     })
-    if (containerRef.current) ro.observe(containerRef.current)
+    if (ref.current) ro.observe(ref.current)
     return () => ro.disconnect()
   }, [])
 
   useEffect(() => {
-    intervalRef.current = setInterval(() => {
-      setPoints(prev => {
-        const next = [...prev.slice(1), generatePoint(prev[prev.length - 1])]
-        return next
-      })
-    }, 800)
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current) }
+    const id = setInterval(() => {
+      setPts(p => [...p.slice(1), genNext(p[p.length - 1])])
+    }, 750)
+    return () => clearInterval(id)
   }, [])
 
-  const { width, height } = dimensions
-  const linePath  = buildPath(points, width, height)
-  const areaPath  = buildAreaPath(points, width, height)
-  const lastY     = height - (points[points.length - 1] / 100) * height
-  const lastX     = width
-  const isUp      = points[points.length - 1] >= points[points.length - 2]
-  const lineColor = isUp ? '#3b7dff' : '#ff4060'
-  const glowColor = isUp ? 'rgba(59,125,255,0.4)' : 'rgba(255,64,96,0.3)'
-
-  // Horizontal grid lines
-  const gridLines = [20, 40, 60, 80]
+  const { w, h } = dim
+  const isUp = pts[pts.length - 1] >= pts[pts.length - 2]
+  const lineC = isUp
+    ? (dark ? '#3b7dff' : '#1a5cff')
+    : (dark ? '#ff4060' : '#d63050')
+  const lastX = (pts.length - 1) * (w / (pts.length - 1))
+  const lastY = h - (pts[pts.length - 1] / 100) * h
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        width: '100%',
-        height: 140,
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
-      <svg
-        width={width}
-        height={height}
-        style={{ display: 'block', overflow: 'visible' }}
-      >
+    <div ref={ref} style={{ width: '100%', height: 120, position: 'relative', overflow: 'hidden' }}>
+      <svg width={w} height={h} style={{ display: 'block', overflow: 'visible' }}>
         <defs>
-          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%"   stopColor={lineColor} stopOpacity={0.18} />
-            <stop offset="100%" stopColor={lineColor} stopOpacity={0} />
+          <linearGradient id="lcGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={lineC} stopOpacity={dark ? 0.22 : 0.14} />
+            <stop offset="100%" stopColor={lineC} stopOpacity={0} />
           </linearGradient>
-          <filter id="glow">
-            <feGaussianBlur stdDeviation="3" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
+          <filter id="lcGlow">
+            <feGaussianBlur stdDeviation="2.5" result="blur" />
+            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
         </defs>
-
-        {/* Grid lines */}
-        {gridLines.map(g => (
-          <line
-            key={g}
-            x1={0} y1={height - (g / 100) * height}
-            x2={width} y2={height - (g / 100) * height}
-            stroke="rgba(26,92,255,0.08)"
-            strokeWidth={1}
-            strokeDasharray="4 6"
+        {[20, 40, 60, 80].map(g => (
+          <line key={g} x1={0} y1={h - (g / 100) * h} x2={w} y2={h - (g / 100) * h}
+            stroke={dark ? 'rgba(59,125,255,0.07)' : 'rgba(26,92,255,0.07)'}
+            strokeWidth={1} strokeDasharray="4 6"
           />
         ))}
-
-        {/* Area fill */}
-        <path d={areaPath} fill="url(#areaGrad)" />
-
-        {/* Line */}
-        <path
-          d={linePath}
-          fill="none"
-          stroke={lineColor}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          filter="url(#glow)"
+        <path d={buildArea(pts, w, h)} fill="url(#lcGrad)" />
+        <path d={buildPath(pts, w, h)} fill="none" stroke={lineC} strokeWidth={2}
+          strokeLinecap="round" strokeLinejoin="round" filter="url(#lcGlow)"
         />
-
-        {/* Pulsing dot at end */}
-        <circle cx={lastX} cy={lastY} r={5} fill={lineColor} opacity={0.9} />
-        <circle cx={lastX} cy={lastY} r={9} fill={lineColor} opacity={0.15}>
-          <animate attributeName="r" values="6;12;6" dur="1.6s" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0.25;0;0.25" dur="1.6s" repeatCount="indefinite" />
+        <circle cx={lastX} cy={lastY} r={4} fill={lineC} opacity={0.9} />
+        <circle cx={lastX} cy={lastY} r={8} fill={lineC} opacity={0.15}>
+          <animate attributeName="r" values="5;11;5" dur="1.8s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.2;0;0.2" dur="1.8s" repeatCount="indefinite" />
         </circle>
       </svg>
     </div>

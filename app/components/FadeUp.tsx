@@ -1,87 +1,51 @@
 'use client'
 import { motion, useInView } from 'framer-motion'
-import { useRef } from 'react'
+import { useRef, ReactNode, CSSProperties } from 'react'
 
-interface FadeUpProps {
-  children: React.ReactNode
-  delay?: number
-  className?: string
-  style?: React.CSSProperties
-  once?: boolean
-}
+interface Props { children: ReactNode; delay?: number; className?: string; style?: CSSProperties }
 
-export default function FadeUp({ children, delay = 0, className, style, once = true }: FadeUpProps) {
+export default function FadeUp({ children, delay = 0, className, style }: Props) {
   const ref = useRef(null)
-  const isInView = useInView(ref, { once, margin: '0px 0px -60px 0px' })
-
+  const inView = useInView(ref, { once: true, margin: '0px 0px -56px 0px' })
   return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: 32 }}
-      animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 32 }}
-      transition={{
-        duration: 0.7,
-        delay,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      className={className}
-      style={style}
-    >
-      {children}
-    </motion.div>
+    <motion.div ref={ref} className={className} style={style}
+      initial={{ opacity: 0, y: 30 }}
+      animate={inView ? { opacity: 1, y: 0 } : {}}
+      transition={{ duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] }}
+    >{children}</motion.div>
   )
 }
 
-export function BlurIn({ children, delay = 0, className, style }: FadeUpProps) {
+export function BlurIn({ children, delay = 0, className, style }: Props) {
   const ref = useRef(null)
-  const isInView = useInView(ref, { once: true, margin: '0px 0px -60px 0px' })
-
+  const inView = useInView(ref, { once: true, margin: '0px 0px -56px 0px' })
   return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, filter: 'blur(12px)', y: 16 }}
-      animate={isInView ? { opacity: 1, filter: 'blur(0px)', y: 0 } : {}}
-      transition={{ duration: 0.8, delay, ease: [0.22, 1, 0.36, 1] }}
-      className={className}
-      style={style}
-    >
-      {children}
-    </motion.div>
+    <motion.div ref={ref} className={className} style={style}
+      initial={{ opacity: 0, filter: 'blur(14px)', y: 18 }}
+      animate={inView ? { opacity: 1, filter: 'blur(0px)', y: 0 } : {}}
+      transition={{ duration: 0.85, delay, ease: [0.22, 1, 0.36, 1] }}
+    >{children}</motion.div>
   )
 }
 
-export function StaggerContainer({ children, className, style }: { children: React.ReactNode, className?: string, style?: React.CSSProperties }) {
+export function Stagger({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
   const ref = useRef(null)
-  const isInView = useInView(ref, { once: true, margin: '0px 0px -40px 0px' })
-
+  const inView = useInView(ref, { once: true, margin: '0px 0px -40px 0px' })
   return (
-    <motion.div
-      ref={ref}
-      initial="hidden"
-      animate={isInView ? 'visible' : 'hidden'}
+    <motion.div ref={ref} className={className} style={style}
+      initial="hidden" animate={inView ? 'visible' : 'hidden'}
+      variants={{ visible: { transition: { staggerChildren: 0.1 } }, hidden: {} }}
+    >{children}</motion.div>
+  )
+}
+
+export function StaggerItem({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+  return (
+    <motion.div className={className} style={style}
       variants={{
-        visible: { transition: { staggerChildren: 0.12 } },
-        hidden: {},
+        hidden: { opacity: 0, y: 24 },
+        visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } },
       }}
-      className={className}
-      style={style}
-    >
-      {children}
-    </motion.div>
-  )
-}
-
-export function StaggerItem({ children, className, style }: { children: React.ReactNode, className?: string, style?: React.CSSProperties }) {
-  return (
-    <motion.div
-      variants={{
-        hidden: { opacity: 0, y: 28 },
-        visible: { opacity: 1, y: 0, transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } },
-      }}
-      className={className}
-      style={style}
-    >
-      {children}
-    </motion.div>
+    >{children}</motion.div>
   )
 }

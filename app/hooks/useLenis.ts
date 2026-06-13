@@ -1,41 +1,33 @@
 'use client'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import Lenis from '@studio-freight/lenis'
 
-let lenisInstance: Lenis | null = null
-
-export function getLenis() {
-  return lenisInstance
-}
+let globalLenis: Lenis | null = null
+export const getLenis = () => globalLenis
 
 export function useLenis() {
-  const rafRef = useRef<number | null>(null)
-
   useEffect(() => {
     const lenis = new Lenis({
-      duration: 1.35,
+      duration: 1.3,
       easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
-      gestureOrientation: 'vertical',
       smoothWheel: true,
       wheelMultiplier: 0.9,
       touchMultiplier: 1.8,
-      infinite: false,
     })
+    globalLenis = lenis
 
-    lenisInstance = lenis
-
-    function raf(time: number) {
+    let raf: number
+    function frame(time: number) {
       lenis.raf(time)
-      rafRef.current = requestAnimationFrame(raf)
+      raf = requestAnimationFrame(frame)
     }
-
-    rafRef.current = requestAnimationFrame(raf)
+    raf = requestAnimationFrame(frame)
 
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      cancelAnimationFrame(raf)
       lenis.destroy()
-      lenisInstance = null
+      globalLenis = null
     }
   }, [])
 }
